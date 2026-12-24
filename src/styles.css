@@ -1,0 +1,34 @@
+/* What only the batteries have; everything shared comes from @noah/ui. A battery is a stone filled from the
+   ground up. Red is kept for the one to charge next, green for what charges now. */
+html, body, #root { height: 100%; }
+#root { display: grid; grid-template-rows: auto 1fr; }
+.top { display: flex; align-items: center; gap: 10px; padding: 18px 24px 10px; }
+h1 { flex: 1; font-size: 22px; font-weight: 700; }
+main { overflow-y: auto; scrollbar-gutter: stable both-edges; padding: 8px 14px 32px; display: grid; align-content: start; gap: 26px; }
+main > .ui-hint { padding: 0 4px; max-width: 62ch; }
+
+.here { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 28px 0; }
+.here li { display: grid; justify-items: center; align-content: start; text-align: center; min-width: 0; }
+.here .ui-stone { width: 92px; height: 132px; border-radius: 46px 46px 8px 8px; color: var(--ink); }
+/* The slab runs on under the whole row. */
+.ground { justify-self: stretch; height: 9px; background: var(--slab); margin-bottom: 12px; }
+.here strong { display: flex; align-items: center; gap: 4px; font-size: 26px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.here h3 { font-size: 15.5px; font-weight: 600; max-width: 100%; padding: 0 10px; overflow-wrap: anywhere; }
+.here p { font-size: 14px; color: var(--ink-2); padding: 0 10px; }
+.here [data-mood="low"] { --stone-dark: var(--cut); --stone-light: color-mix(in oklab, var(--cut) 86%, #fff); }
+.here [data-mood="charging"] { --stone-dark: var(--live); --stone-light: color-mix(in oklab, var(--live) 82%, #fff); }
+.here [data-mood="low"] :is(strong, p:first-of-type) { color: var(--danger); }
+.here [data-mood="charging"] strong svg { color: light-dark(var(--live), #6fce9a); }
+
+section { display: grid; gap: 8px; }
+h2 { font-size: 17px; font-weight: 700; padding: 0 4px; }
+.away { background: var(--panel); border-radius: 14px; }
+.away li { display: grid; grid-template-columns: auto 1fr auto 52px; align-items: center; gap: 12px; padding: 12px 16px; color: var(--ink-2); }
+.away li + li { border-top: 1px solid var(--line); }
+.away h3 { font-size: 15px; font-weight: 500; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.away span { font-size: 13.5px; }
+.away strong { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+
+.none { display: grid; gap: 6px; justify-items: center; background: var(--panel); border-radius: 14px; padding: 44px 24px; text-align: center; }
+.none p { color: var(--ink-2); max-width: 46ch; }
+.version { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
