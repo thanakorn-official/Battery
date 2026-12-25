@@ -116,7 +116,7 @@ export function App() {
         <IconButton icon={Settings2} name={t("settings")} aria-pressed={options} onClick={() => setOptions(!options)} />
       </div>
       <main>
-        {problem && <Wrong>{t(problem)}</Wrong>}
+        {problem && <Wrong close={{ name: t("dismiss"), run: () => setProblem(null) }}>{t(problem)}</Wrong>}
         {options && <Options overview={overview} self={self} t={t} keep={keep} />}
         {here.length > 0 ? <ul className="here">{here.map((device) => <Here key={device.id} device={device} low={low} t={t} />)}</ul> : <div className="none"><h2>{t("none")}</h2><p>{t("noneHint")}</p></div>}
         {here.length === 1 && away.length === 0 && <Hint>{t("only")}</Hint>}
