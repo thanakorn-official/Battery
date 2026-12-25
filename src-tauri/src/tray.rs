@@ -1,60 +1,65 @@
-//! The picture in the tray: a stone as full as the emptiest battery around.
+//! What the tray says: one number for the devices it is about, and who has how much.
 
 use crate::device::Device;
 use crate::notice::name;
-use crate::settings::Language;
+use crate::settings::{Language, Settings};
+use noah_kit::badge::{self, Bar, Mood};
+use tauri::image::Image;
 
-pub const SIDE: u32 = 32;
 /// Windows cuts a longer text off, in the middle of a word.
 const LONGEST: usize = 127;
-const STONE: [u8; 3] = [185, 178, 183];
-const RED: [u8; 3] = [224, 82, 63];
-const EMPTY: [u8; 3] = [93, 89, 96];
 
-/// The emptiest one that is here.
-pub fn lowest(devices: &[Device]) -> Option<&Device> {
-    (devices.iter())
-        .filter(|device| !device.away)
-        .min_by_key(|device| device.level)
-}
-
-/// How much of the pixel at `x`, `y` a stone with a round top covers, from 0 to 1.
-fn cover(x: f32, y: f32, inset: f32) -> f32 {
-    let (left, right, top, bottom) = (4.0 + inset, 28.0 - inset, 1.0 + inset, 31.0 - inset);
-    let round = (right - left) / 2.0;
-    let (middle, shoulder) = (16.0, top + round);
-    let outside = if y < shoulder {
-        ((x - middle).powi(2) + (y - shoulder).powi(2)).sqrt() - round
-    } else {
-        (left - x).max(x - right).max(y - bottom)
+/// The devices that the user wants to see in the tray. Everything that is here, unless some were chosen;
+/// those are listed even when they are away.
+fn chosen<'a>(devices: &'a [Device], settings: &Settings) -> Vec<&'a Device> {
+    let of = &settings.tray;
+    let wanted = |device: &&Device| {
+        if of.is_empty() {
+            !device.away
+        } else {
+            of.contains(&device.id)
+        }
     };
-    (0.5 - outside).clamp(0.0, 1.0)
+    devices.iter().filter(wanted).collect()
 }
 
-/// RGBA, `SIDE` by `SIDE`.
-pub fn picture(level: Option<u8>, low: bool) -> Vec<u8> {
-    let full = if low { RED } else { STONE };
-    let line = 31.0 - 30.0 * f32::from(level.unwrap_or(0)) / 100.0;
-    (0..SIDE * SIDE)
-        .flat_map(|at| {
-            let (x, y) = ((at % SIDE) as f32 + 0.5, (at / SIDE) as f32 + 0.5);
-            let filled = (y - line + 0.5).clamp(0.0, 1.0);
-            // The rim keeps the shape of an empty one visible, on light and dark taskbars.
-            let rim = 1.0 - cover(x, y, 3.0);
-            let share = filled.max(rim);
-            let mix = |to: u8, from: u8| {
-                (f32::from(to) * share + f32::from(from) * (1.0 - share)).round() as u8
-            };
-            let [r, g, b] = [0, 1, 2].map(|i| mix(full[i], EMPTY[i]));
-            [r, g, b, (cover(x, y, 0.0) * 255.0).round() as u8]
-        })
-        .collect()
+/// One number for all that are here: the average. The mood is that of the one that matters most, so an empty
+/// mouse is not hidden behind a full laptop.
+fn sum_up(devices: &[&Device], low: u8) -> Option<(u8, Mood)> {
+    let here: Vec<_> = devices.iter().filter(|device| !device.away).collect();
+    let sum: usize = here.iter().map(|device| usize::from(device.level)).sum();
+    let average = (sum + here.len() / 2).checked_div(here.len())?;
+    let mood = if (here.iter()).any(|device| !device.charging && device.level <= low) {
+        Mood::Bad
+    } else if here.iter().any(|device| device.charging) {
+        Mood::Good
+    } else {
+        Mood::Plain
+    };
+    Some((average.min(100) as u8, mood))
 }
 
-pub fn text(devices: &[Device], language: Language) -> String {
+pub fn picture(devices: &[Device], settings: &Settings) -> Image<'static> {
+    match sum_up(&chosen(devices, settings), settings.low) {
+        Some((level, mood)) => badge::draw(
+            &level.to_string(),
+            mood,
+            Bar::Level(f32::from(level) / 100.0),
+        ),
+        None => tauri::include_image!("icons/32x32.png"),
+    }
+}
+
+pub fn text(devices: &[Device], settings: &Settings) -> String {
+    let language = settings.language;
     let mut text = String::new();
-    for device in devices.iter().filter(|device| !device.away) {
-        let line = format!("{} {}%", name(device, language), device.level);
+    for device in chosen(devices, settings) {
+        let away = match language {
+            _ if !device.away => "",
+            Language::Th => " (ไม่ได้เชื่อมต่อ)",
+            Language::En => " (not connected)",
+        };
+        let line = format!("{} {}%{away}", name(device, language), device.level);
         let more = usize::from(!text.is_empty());
         if text.encode_utf16().count() + more + line.encode_utf16().count() > LONGEST {
             break;
@@ -75,36 +80,68 @@ mod tests {
     use super::*;
     use crate::device::sample;
 
+    fn about(of: &[&str], language: Language) -> Settings {
+        Settings {
+            tray: of.iter().map(|id| id.to_string()).collect(),
+            language,
+            ..Settings::default()
+        }
+    }
+
+    fn away(id: &str, level: u8) -> Device {
+        Device {
+            away: true,
+            ..sample(id, level)
+        }
+    }
+
     #[test]
-    fn the_picture_fills_from_the_ground() {
-        let at = |picture: &[u8], x: u32, y: u32| {
-            let at = ((y * SIDE + x) * 4) as usize;
-            [
-                picture[at],
-                picture[at + 1],
-                picture[at + 2],
-                picture[at + 3],
-            ]
+    fn several_devices_are_one_average_and_the_worst_sets_the_mood() {
+        let sum_up = |devices: &[Device], of: &[&str]| {
+            sum_up(&chosen(devices, &about(of, Language::En)), 20)
         };
-        let half = picture(Some(50), false);
-        assert_eq!(half.len(), 4096);
-        assert_eq!(at(&half, 0, 0)[3], 0);
-        assert_eq!(at(&half, 16, 8), [93, 89, 96, 255]);
-        assert_eq!(at(&half, 16, 26), [185, 178, 183, 255]);
-        assert_eq!(at(&picture(Some(10), true), 16, 30), [224, 82, 63, 255]);
+        let charging = Device {
+            charging: true,
+            ..sample("c", 10)
+        };
+        assert_eq!(sum_up(&[], &[]), None);
+        assert_eq!(sum_up(&[away("away", 3)], &[]), None);
+        let some = [sample("a", 40), away("away", 3), sample("b", 65)];
+        assert_eq!(sum_up(&some, &[]), Some((53, Mood::Plain)));
+        assert_eq!(
+            sum_up(std::slice::from_ref(&charging), &[]),
+            Some((10, Mood::Good))
+        );
+        let worst = [sample("a", 100), charging, sample("b", 20)];
+        assert_eq!(sum_up(&worst, &[]), Some((43, Mood::Bad)));
+    }
+
+    #[test]
+    fn the_icon_is_only_about_the_chosen_devices() {
+        let devices = [
+            sample("a", 40),
+            away("gone", 3),
+            sample("b", 7),
+            sample("c", 90),
+        ];
+        let chosen = |of: &[&str]| sum_up(&chosen(&devices, &about(of, Language::En)), 20);
+        assert_eq!(chosen(&["a"]), Some((40, Mood::Plain)));
+        assert_eq!(chosen(&["a", "c", "gone"]), Some((65, Mood::Plain)));
+        assert_eq!(chosen(&["gone"]), None);
+        assert_eq!(chosen(&["never seen"]), None);
+        assert_eq!(
+            text(&devices, &about(&["a", "gone"], Language::En)),
+            "a 40%\ngone 3% (not connected)"
+        );
     }
 
     #[test]
     fn the_text_fits_and_names_who_is_here() {
-        let away = Device {
-            away: true,
-            ..sample("away", 3)
-        };
-        let devices = [sample("a", 40), away, sample("b", 7)];
-        assert_eq!(text(&devices, Language::En), "a 40%\nb 7%");
-        assert_eq!(lowest(&devices).unwrap().name, "b");
+        let devices = [sample("a", 40), away("away", 3), sample("b", 7)];
+        assert_eq!(text(&devices, &about(&[], Language::En)), "a 40%\nb 7%");
         let many: Vec<_> = (0..9).map(|_| sample(&"ก".repeat(30), 50)).collect();
-        assert!(text(&many, Language::Th).encode_utf16().count() <= LONGEST);
-        assert_eq!(text(&[], Language::Th), "Battery");
+        let all = about(&[], Language::Th);
+        assert!(text(&many, &all).encode_utf16().count() <= LONGEST);
+        assert_eq!(text(&[], &all), "Battery");
     }
 }

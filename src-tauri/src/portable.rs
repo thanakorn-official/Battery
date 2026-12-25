@@ -80,7 +80,7 @@ fn device(id: &str) -> Result<Device> {
     unsafe {
         let client: IPortableDeviceValues =
             CoCreateInstance(&PortableDeviceValues, None, CLSCTX_INPROC_SERVER)?;
-        client.SetStringValue(&WPD_CLIENT_NAME, w!("NOAH Battery"))?;
+        client.SetStringValue(&WPD_CLIENT_NAME, w!("Battery"))?;
         client.SetUnsignedIntegerValue(&WPD_CLIENT_DESIRED_ACCESS, GENERIC_READ.0)?;
         let phone: IPortableDevice =
             CoCreateInstance(&PortableDeviceFTM, None, CLSCTX_INPROC_SERVER)?;

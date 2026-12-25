@@ -18,6 +18,8 @@ pub struct Settings {
     /// Closing the window leaves the warnings working from the tray.
     pub keep_running: bool,
     pub auto_update: bool,
+    /// The ids of the devices that the icon beside the clock is about. None is all that are connected.
+    pub tray: Vec<String>,
     pub language: Language,
 }
 
@@ -28,7 +30,21 @@ impl Default for Settings {
             full: false,
             keep_running: true,
             auto_update: true,
+            tray: Vec::new(),
             language: Language::default(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn settings_from_before_the_tray_could_be_chosen_still_count() {
+        let old =
+            r#"{"low":10,"full":true,"keepRunning":false,"autoUpdate":false,"language":"en"}"#;
+        let settings: Settings = serde_json::from_str(old).unwrap();
+        assert_eq!((settings.low, settings.tray.len()), (10, 0));
     }
 }

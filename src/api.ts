@@ -7,7 +7,7 @@ export interface Device {
   /** Empty for this PC. */
   name: string;
   kind: Kind;
-  link: "own" | "bluetooth" | "cable";
+  link: "own" | "bluetooth" | "cable" | "dongle";
   level: number;
   rough: boolean;
   charging: boolean;
@@ -17,7 +17,7 @@ export interface Device {
   health: number | null;
 }
 export type Language = "th" | "en";
-export interface Settings { low: number; full: boolean; keepRunning: boolean; autoUpdate: boolean; language: Language }
+export interface Settings { low: number; full: boolean; keepRunning: boolean; autoUpdate: boolean; tray: string[]; language: Language }
 export interface Overview { devices: Device[] | null; settings: Settings; startWithWindows: boolean; version: string }
 export type Problem = "disk";
 export type SelfUpdate =
@@ -34,6 +34,8 @@ export const api = {
   selfUpdate: () => invoke<SelfUpdate>("self_update_state"),
   checkUpdate: () => invoke<void>("self_update_check"),
   installUpdate: () => invoke<void>("self_update_install"),
+  fitCard: (height: number, first: boolean) => invoke<void>("card_fit", { height, first }),
+  closeCard: () => invoke<void>("card_close"),
 };
 export const onChanged = (run: () => void) => listen("battery://changed", run);
 export const onSelfUpdate = (run: (state: SelfUpdate) => void) =>

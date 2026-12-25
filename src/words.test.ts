@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { Device } from "./api";
 import { translator } from "./i18n";
-import { mood, nameOf, state, when } from "./words";
+import { average, inTray, mood, nameOf, state, toggled, when } from "./words";
 
 const t = translator("en");
 const device = (part: Partial<Device>): Device => ({
@@ -35,4 +35,15 @@ test("a time says its day once that day is over", () => {
   expect(at(2026, 11, 25, 4, 25)).toBe("04:25 AM");
   expect(at(2026, 9, 25, 4, 25)).toBe("Oct 25 04:25 AM");
   expect(at(2025, 9, 25, 4, 25)).toBe("Oct 25, 2025 04:25 AM");
+});
+
+test("the icon is about everything here until something is chosen", () => {
+  const all = [device({ id: "a", level: 40 }), device({ id: "b", level: 80 }), device({ id: "c", away: true })];
+  const level = (of: string[]) => average(inTray(all, of));
+  expect(level([])).toBe(60);
+  expect(level(["b"])).toBe(80);
+  expect(level(["c"])).toBeNull();
+  expect(toggled([], "a")).toEqual(["a"]);
+  expect(toggled(["a", "b"], "a")).toEqual(["b"]);
+  expect(toggled(["b"], "b")).toEqual([]);
 });

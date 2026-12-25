@@ -1,9 +1,10 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-//! NOAH Battery: how full this PC and everything connected to it is, and a word before one runs out.
+//! Battery: how full this PC and everything connected to it is, and a word before one runs out.
 
 mod adb;
 mod bluetooth;
 mod device;
+mod dongle;
 mod laptop;
 mod notice;
 mod portable;
@@ -13,21 +14,23 @@ mod tray;
 use adb::Adb;
 use bluetooth::Bluetooth;
 use device::Device;
+use dongle::Dongles;
 use noah_kit::selfupdate::{self, After, SelfUpdate, State};
-use noah_kit::{HIDDEN_ARG, autostart, files};
+use noah_kit::{HIDDEN_ARG, autostart, card, files};
 use notice::Notices;
 use serde::Serialize;
 use settings::{Language, Settings};
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
-use tauri::image::Image;
+use std::time::{Duration, Instant};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_notification::NotificationExt;
 
+/// Windows starts the program under this name. Only what people see lost its "NOAH", so that copies from
+/// before 1.1.0 keep what they have.
 const PRODUCT: &str = "NOAH Battery";
 const TRAY: &str = "battery";
 /// Tells the window to read the overview again.
@@ -35,6 +38,8 @@ const CHANGED: &str = "battery://changed";
 /// How often the batteries are read while somebody looks, and while nobody does.
 const WATCHED: Duration = Duration::from_secs(5);
 const ALONE: Duration = Duration::from_secs(60);
+/// The list of devices for Deck, which takes one that is a few minutes old for a program that has ended.
+const LIST: &str = "devices.json";
 
 /// What went wrong, as the window words it.
 #[derive(Debug, Clone, Copy, Serialize)]
@@ -122,12 +127,15 @@ async fn self_update_install(app: AppHandle, updater: tauri::State<'_, SelfUpdat
 fn watch(app: &AppHandle, wake: &Receiver<()>) {
     let bluetooth = Bluetooth::default();
     let mut adb = Adb::default();
+    let mut dongles = Dongles::default();
     let mut notices = Notices::default();
+    let mut listed: Option<Instant> = None;
     loop {
         let mut devices = portable::read();
         adb.improve(&mut devices);
         devices.extend(laptop::read());
         devices.extend(bluetooth.read());
+        devices.extend(dongles.read());
         device::sort(&mut devices);
         let state = app.state::<App>();
         let settings = lock(&state.settings).clone();
@@ -136,12 +144,20 @@ fn watch(app: &AppHandle, wake: &Receiver<()>) {
             let _ = app.notification().builder().title(title).body(text).show();
         }
         let before = lock(&state.devices).replace(devices);
-        if before != *lock(&state.devices) {
-            show_in_tray(app);
+        // Also when nothing changed: the taskbar may have turned light or dark.
+        show_in_tray(app);
+        let changed = before != *lock(&state.devices);
+        if changed {
             let _ = app.emit(CHANGED, ());
         }
-        let watched = (app.get_webview_window("main"))
-            .is_some_and(|window| !window.is_minimized().unwrap_or(false));
+        if changed || listed.is_none_or(|at| at.elapsed() >= ALONE) {
+            // Without the file Deck shows no batteries, and the next look tries again.
+            let _ = files::save(&state.file.with_file_name(LIST), &*lock(&state.devices));
+            listed = Some(Instant::now());
+        }
+        let watched = card::is_open(app)
+            || (app.get_webview_window("main"))
+                .is_some_and(|window| !window.is_minimized().unwrap_or(false));
         match wake.recv_timeout(if watched { WATCHED } else { ALONE }) {
             // A few at once are one.
             Ok(()) => while wake.try_recv().is_ok() {},
@@ -156,12 +172,10 @@ fn show_in_tray(app: &AppHandle) {
         return;
     };
     let state = app.state::<App>();
-    let Settings { low, language, .. } = *lock(&state.settings);
+    let settings = lock(&state.settings).clone();
     let devices = lock(&state.devices).clone().unwrap_or_default();
-    let level = tray::lowest(&devices).map(|device| device.level);
-    let picture = tray::picture(level, level.is_some_and(|level| level <= low));
-    let _ = tray.set_icon(Some(Image::new_owned(picture, tray::SIDE, tray::SIDE)));
-    let _ = tray.set_tooltip(Some(tray::text(&devices, language)));
+    let _ = tray.set_icon(Some(tray::picture(&devices, &settings)));
+    let _ = tray.set_tooltip(Some(tray::text(&devices, &settings)));
 }
 
 fn show_window(app: &AppHandle) {
@@ -206,9 +220,8 @@ fn tray_menu(app: &AppHandle, language: Language) -> tauri::Result<Menu<tauri::W
 }
 
 fn tray(app: &AppHandle, language: Language) -> tauri::Result<()> {
-    let empty = Image::new_owned(tray::picture(None, false), tray::SIDE, tray::SIDE);
     TrayIconBuilder::with_id(TRAY)
-        .icon(empty)
+        .icon(tray::picture(&[], &Settings::default()))
         .menu(&tray_menu(app, language)?)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
@@ -220,10 +233,13 @@ fn tray(app: &AppHandle, language: Language) -> tauri::Result<()> {
             if let TrayIconEvent::Click {
                 button: MouseButton::Left,
                 button_state: MouseButtonState::Up,
+                rect,
                 ..
             } = event
             {
-                show_window(tray.app_handle());
+                let app = tray.app_handle();
+                let _ = app.state::<App>().wake.send(());
+                card::toggle(app, rect);
             }
         })
         .build(app)?;
@@ -239,6 +255,8 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(SelfUpdate::default())
         .invoke_handler(tauri::generate_handler![
+            card::card_fit,
+            card::card_close,
             overview,
             look,
             save_settings,
@@ -270,6 +288,9 @@ fn main() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            if card::on_window_event(window, event) {
+                return;
+            }
             if let WindowEvent::Destroyed = event {
                 let app = window.app_handle();
                 let settings = lock(&app.state::<App>().settings).clone();
@@ -281,14 +302,15 @@ fn main() {
             }
         })
         .build(tauri::generate_context!())
-        .expect("NOAH Battery could not start");
-    app.run(|_, event| {
+        .expect("Battery could not start");
+    app.run(|app, event| match event {
         // The last window closing is not the end: the warnings go on until "Quit".
-        if let RunEvent::ExitRequested {
+        RunEvent::ExitRequested {
             code: None, api, ..
-        } = event
-        {
-            api.prevent_exit();
+        } => api.prevent_exit(),
+        RunEvent::Exit => {
+            let _ = std::fs::remove_file(app.state::<App>().file.with_file_name(LIST));
         }
+        _ => {}
     });
 }

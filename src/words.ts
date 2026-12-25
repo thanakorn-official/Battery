@@ -8,6 +8,18 @@ export function mood({ away, charging, level }: Device, low: number): Mood {
   return charging ? "charging" : level <= low ? "low" : "plain";
 }
 
+/** What the icon beside the clock is about: everything that is here, unless some were chosen. As in tray.rs. */
+export const inTray = (devices: readonly Device[], of: readonly string[]) =>
+  devices.filter((device) => !device.away && (of.length === 0 || of.includes(device.id)));
+
+/** Taking the last one out is all of them again. */
+export const toggled = (of: readonly string[], id: string) =>
+  of.includes(id) ? of.filter((other) => other !== id) : [...of, id];
+
+/** What the tray shows too. */
+export const average = (devices: readonly Device[]) =>
+  devices.length === 0 ? null : Math.round(devices.reduce((sum, { level }) => sum + level, 0) / devices.length);
+
 export const nameOf = (device: Device, t: T) => device.name || t("thisPc");
 
 function lasts(minutes: number, t: T): string {

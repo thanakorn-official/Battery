@@ -1,25 +1,27 @@
-/** One window: every battery as a stone that is as full as the battery is, standing on the same ground. */
-import { Actions, Button, Choice, Hint, IconButton, Panel, Problem as Wrong, Stone, Switch } from "@noah/ui";
+/** One window: every battery as a moai that is as full as the battery is, standing on the same ground. */
+import { Actions, Button, Choice, Credit, Hint, IconButton, Panel, Problem as Wrong, Moai, Switch } from "@noah/ui";
 import { BatteryMedium, Gamepad2, Headphones, Keyboard, Laptop, Mouse, Settings2, Smartphone, Zap, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { api, onChanged, onSelfUpdate, type Device, type Kind, type Overview, type Problem, type SelfUpdate, type Settings } from "./api";
 import { translator, type T } from "./i18n";
-import { mood, nameOf, state, when } from "./words";
+import { inTray, mood, nameOf, state, toggled, when } from "./words";
 
-const ICON: Record<Kind, LucideIcon> = { laptop: Laptop, phone: Smartphone, mouse: Mouse, keyboard: Keyboard, headset: Headphones, gamepad: Gamepad2, other: BatteryMedium };
+export const ICON: Record<Kind, LucideIcon> = { laptop: Laptop, phone: Smartphone, mouse: Mouse, keyboard: Keyboard, headset: Headphones, gamepad: Gamepad2, other: BatteryMedium };
+const TONE = { low: "cut", charging: "live", plain: "stone" } as const;
 const LEVELS = [["0", "never"], ["10", "10%"], ["20", "20%"], ["30", "30%"]] as const;
 
 function Here({ device, low, t }: { device: Device; low: number; t: T }) {
   const Picture = ICON[device.kind];
   const name = nameOf(device, t);
+  const feels = mood(device, low);
   return (
-    <li data-mood={mood(device, low)}>
+    <li data-mood={feels}>
       <span role="meter" aria-label={name} aria-valuenow={device.level} aria-valuemin={0} aria-valuemax={100}>
-        <Stone state="outline" filled={device.level}><Picture size={34} strokeWidth={1.7} /></Stone>
+        <Moai of="noah" size={140} filled={device.level} tone={TONE[feels]} />
       </span>
       <span className="ground" />
       <strong>{device.charging && <Zap size={19} aria-hidden="true" />}{device.rough ? t("rough", { level: device.level }) : `${device.level}%`}</strong>
-      <h3>{name}</h3>
+      <h3><Picture size={17} strokeWidth={1.9} aria-hidden="true" />{name}</h3>
       <p>{state(device, low, t)}</p>
       {device.health !== null && <p>{t("health", { health: device.health })}</p>}
     </li>
@@ -33,12 +35,31 @@ function selfText(self: SelfUpdate, t: T): string {
   return t(`self.${self.step}`);
 }
 
+/** Which batteries the icon beside the clock is about. */
+function InTray({ overview, t, pick }: { overview: Overview; t: T; pick: (tray: string[]) => void }) {
+  const { tray } = overview.settings;
+  const devices = overview.devices ?? [];
+  const shown = inTray(devices, tray).length;
+  return (
+    <fieldset className="picks">
+      <legend>{t("tray")}</legend>
+      <Button aria-pressed={tray.length === 0} onClick={() => pick([])}>{t("trayAll")}</Button>
+      {devices.map((device) => {
+        const Picture = ICON[device.kind];
+        return <Button key={device.id} icon={Picture} aria-pressed={tray.includes(device.id)} onClick={() => pick(toggled(tray, device.id))}>{nameOf(device, t)}</Button>;
+      })}
+      {tray.length > 0 && shown !== 1 && <Hint>{t(shown === 0 ? "trayAway" : "trayMany")}</Hint>}
+    </fieldset>
+  );
+}
+
 function Options({ overview, self, t, keep }: { overview: Overview; self: SelfUpdate; t: T; keep: (work: Promise<void>) => void }) {
   const { settings } = overview;
   const change = (part: Partial<Settings>) => keep(api.saveSettings({ ...settings, ...part }));
   return (
     <Panel>
       <Choice label={t("warnAt")} value={String(settings.low)} options={LEVELS.map(([value, text]) => [value, text === "never" ? t(text) : text] as const)} onPick={(low) => change({ low: Number(low) })} />
+      <InTray overview={overview} t={t} pick={(tray) => change({ tray })} />
       <Switch label={t("fullNotice")} on={settings.full} onChange={(full) => change({ full })} />
       <Switch label={t("keepRunning")} on={settings.keepRunning} onChange={(keepRunning) => change({ keepRunning })} />
       <Switch label={t("startWithWindows")} on={overview.startWithWindows} onChange={(on) => keep(api.setStartWithWindows(on))} />
@@ -48,6 +69,7 @@ function Options({ overview, self, t, keep }: { overview: Overview; self: SelfUp
         <Hint role="status">{t("version", { version: overview.version })} {selfText(self, t)}</Hint>
         <Button disabled={self.step === "checking" || self.step === "downloading"} onClick={() => void api.checkUpdate()}>{t("check")}</Button>
       </div>
+      <Credit />
     </Panel>
   );
 }
@@ -88,6 +110,7 @@ export function App() {
   return (
     <>
       <div className="top">
+        <Moai of="battery" size={40} />
         <h1>{t("here")}</h1>
         {(self.step === "available" || self.step === "ready") && <Actions><Button kind="primary" onClick={() => void api.installUpdate()}>{t("update", { version: self.version })}</Button></Actions>}
         <IconButton icon={Settings2} name={t("settings")} aria-pressed={options} onClick={() => setOptions(!options)} />
@@ -97,7 +120,7 @@ export function App() {
         {options && <Options overview={overview} self={self} t={t} keep={keep} />}
         {here.length > 0 ? <ul className="here">{here.map((device) => <Here key={device.id} device={device} low={low} t={t} />)}</ul> : <div className="none"><h2>{t("none")}</h2><p>{t("noneHint")}</p></div>}
         {here.length === 1 && away.length === 0 && <Hint>{t("only")}</Hint>}
-        {here.some((device) => device.rough) && <Hint>{t("roughHint")}</Hint>}
+        {here.some((device) => device.rough && device.kind === "phone") && <Hint>{t("roughHint")}</Hint>}
         {away.length > 0 && (
           <section aria-labelledby="away">
             <h2 id="away">{t("away")}</h2>

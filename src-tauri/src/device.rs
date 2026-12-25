@@ -22,6 +22,8 @@ pub enum Link {
     Own,
     Bluetooth,
     Cable,
+    /// Its own 2.4 GHz one.
+    Dongle,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
