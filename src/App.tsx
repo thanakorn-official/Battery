@@ -1,10 +1,13 @@
 /** One window: every battery as a moai that is as full as the battery is, standing on the same ground. */
-import { Actions, Button, Choice, Credit, Hint, IconButton, Panel, Problem as Wrong, Moai, Switch } from "@noah/ui";
+import { About, Actions, Button, Choice, Hint, IconButton, Mark, Moai, Panel, Problem as Wrong, Switch } from "@noah/ui";
 import { BatteryMedium, Gamepad2, Headphones, Keyboard, Laptop, Mouse, Settings2, Smartphone, Zap, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { api, onChanged, onSelfUpdate, type Device, type Kind, type Overview, type Problem, type SelfUpdate, type Settings } from "./api";
 import { translator, type T } from "./i18n";
 import { inTray, mood, nameOf, state, toggled, when } from "./words";
+import licence from "../LICENSE?raw";
+
+const parts = () => import("../THIRD_PARTY_NOTICES.txt?raw").then((file) => file.default);
 
 export const ICON: Record<Kind, LucideIcon> = { laptop: Laptop, phone: Smartphone, mouse: Mouse, keyboard: Keyboard, headset: Headphones, gamepad: Gamepad2, other: BatteryMedium };
 const TONE = { low: "cut", charging: "live", plain: "stone" } as const;
@@ -69,7 +72,7 @@ function Options({ overview, self, t, keep }: { overview: Overview; self: SelfUp
         <Hint role="status">{t("version", { version: overview.version })} {selfText(self, t)}</Hint>
         <Button disabled={self.step === "checking" || self.step === "downloading"} onClick={() => void api.checkUpdate()}>{t("check")}</Button>
       </div>
-      <Credit />
+      <About of="battery" name="NOAH Battery" version={overview.version} language={settings.language} licence={licence} parts={parts} />
     </Panel>
   );
 }
@@ -110,7 +113,7 @@ export function App() {
   return (
     <>
       <div className="top">
-        <Moai of="battery" size={40} />
+        <Mark of="battery" size={40} />
         <h1>{t("here")}</h1>
         {(self.step === "available" || self.step === "ready") && <Actions><Button kind="primary" onClick={() => void api.installUpdate()}>{t("update", { version: self.version })}</Button></Actions>}
         <IconButton icon={Settings2} name={t("settings")} aria-pressed={options} onClick={() => setOptions(!options)} />
