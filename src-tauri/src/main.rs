@@ -16,6 +16,7 @@ use bluetooth::Bluetooth;
 use device::Device;
 use dongle::Dongles;
 use noah_kit::selfupdate::{self, After, SelfUpdate, State};
+use noah_kit::together::{self, Order};
 use noah_kit::{HIDDEN_ARG, autostart, card, files};
 use notice::Notices;
 use serde::Serialize;
@@ -175,7 +176,9 @@ fn show_in_tray(app: &AppHandle) {
     let settings = lock(&state.settings).clone();
     let devices = lock(&state.devices).clone().unwrap_or_default();
     let _ = tray.set_icon(Some(tray::picture(&devices, &settings)));
-    let _ = tray.set_tooltip(Some(tray::text(&devices, &settings)));
+    let text = tray::text(&devices, &settings);
+    together::say(&text);
+    let _ = tray.set_tooltip(Some(text));
 }
 
 fn show_window(app: &AppHandle) {
@@ -248,9 +251,13 @@ fn tray(app: &AppHandle, language: Language) -> tauri::Result<()> {
 
 fn main() {
     let app = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            show_window(app)
-        }))
+        .plugin(tauri_plugin_single_instance::init(
+            |app, args, _| match together::order(&args) {
+                Order::Window => show_window(app),
+                Order::Card(icon) => card::toggle(app, icon),
+                Order::Quit => quit(app),
+            },
+        ))
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(SelfUpdate::default())
@@ -278,6 +285,7 @@ fn main() {
                 wake,
             });
             tray(app, language)?;
+            together::follow(app, TRAY, "battery");
             let handle = app.clone();
             std::thread::spawn(move || watch(&handle, &woken));
             let hidden = std::env::args().any(|arg| arg == HIDDEN_ARG);
