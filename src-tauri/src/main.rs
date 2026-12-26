@@ -17,7 +17,7 @@ use device::Device;
 use dongle::Dongles;
 use noah_kit::selfupdate::{self, After, SelfUpdate, State};
 use noah_kit::together::{self, Order};
-use noah_kit::{HIDDEN_ARG, autostart, card, files};
+use noah_kit::{HIDDEN_ARG, autostart, card, files, window};
 use notice::Notices;
 use serde::Serialize;
 use settings::{Language, Settings};
@@ -192,12 +192,14 @@ fn show_window(app: &AppHandle) {
             let _ = window.set_focus();
             return;
         }
-        let _ = WebviewWindowBuilder::new(&app, "main", WebviewUrl::default())
-            .title("Battery")
-            .inner_size(720.0, 620.0)
-            .min_inner_size(420.0, 420.0)
-            .center()
-            .build();
+        let _ = window::open(|| {
+            WebviewWindowBuilder::new(&app, "main", WebviewUrl::default())
+                .title("Battery")
+                .inner_size(720.0, 620.0)
+                .min_inner_size(420.0, 420.0)
+                .center()
+                .build()
+        });
     });
 }
 
