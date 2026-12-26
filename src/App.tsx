@@ -1,6 +1,6 @@
 /** One window: every battery as a moai that is as full as the battery is, standing on the same ground. */
 import { About, Actions, Button, Choice, Hint, IconButton, Mark, Moai, Panel, Problem as Wrong, Switch } from "@noah/ui";
-import { BatteryMedium, Gamepad2, Headphones, Keyboard, Laptop, Mouse, Settings2, Smartphone, Zap, type LucideIcon } from "lucide-react";
+import { BatteryMedium, Bluetooth, Gamepad2, Headphones, Keyboard, Laptop, Mouse, Settings2, Smartphone, Zap, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { api, onChanged, onSelfUpdate, type Device, type Kind, type Overview, type Problem, type SelfUpdate, type Settings } from "./api";
 import { translator, type T } from "./i18n";
@@ -24,7 +24,7 @@ function Here({ device, low, t }: { device: Device; low: number; t: T }) {
       </span>
       <span className="ground" />
       <strong>{device.charging && <Zap size={19} aria-hidden="true" />}{device.rough ? t("rough", { level: device.level }) : `${device.level}%`}</strong>
-      <h3><Picture size={17} strokeWidth={1.9} aria-hidden="true" />{name}</h3>
+      <h2><Picture size={17} strokeWidth={1.9} aria-hidden="true" />{name}</h2>
       <p>{state(device, low, t)}</p>
       {device.health !== null && <p>{t("health", { health: device.health })}</p>}
     </li>
@@ -56,11 +56,11 @@ function InTray({ overview, t, pick }: { overview: Overview; t: T; pick: (tray: 
   );
 }
 
-function Options({ overview, self, t, keep }: { overview: Overview; self: SelfUpdate; t: T; keep: (work: Promise<void>) => void }) {
+function Options({ overview, self, t, keep, close }: { overview: Overview; self: SelfUpdate; t: T; keep: (work: Promise<void>) => void; close: () => void }) {
   const { settings } = overview;
   const change = (part: Partial<Settings>) => keep(api.saveSettings({ ...settings, ...part }));
   return (
-    <Panel>
+    <Panel title={t("settings")} close={{ name: t("closeSettings"), run: close }}>
       <Choice label={t("warnAt")} value={String(settings.low)} options={LEVELS.map(([value, text]) => [value, text === "never" ? t(text) : text] as const)} onPick={(low) => change({ low: Number(low) })} />
       <InTray overview={overview} t={t} pick={(tray) => change({ tray })} />
       <Switch label={t("fullNotice")} on={settings.full} onChange={(full) => change({ full })} />
@@ -72,7 +72,7 @@ function Options({ overview, self, t, keep }: { overview: Overview; self: SelfUp
         <Hint role="status">{t("version", { version: overview.version })} {selfText(self, t)}</Hint>
         <Button disabled={self.step === "checking" || self.step === "downloading"} onClick={() => void api.checkUpdate()}>{t("check")}</Button>
       </div>
-      <About of="battery" name="NOAH Battery" version={overview.version} language={settings.language} licence={licence} parts={parts} />
+      <About of="battery" name="Battery" language={settings.language} licence={licence} parts={parts} />
     </Panel>
   );
 }
@@ -120,8 +120,8 @@ export function App() {
       </div>
       <main>
         {problem && <Wrong close={{ name: t("dismiss"), run: () => setProblem(null) }}>{t(problem)}</Wrong>}
-        {options && <Options overview={overview} self={self} t={t} keep={keep} />}
-        {here.length > 0 ? <ul className="here">{here.map((device) => <Here key={device.id} device={device} low={low} t={t} />)}</ul> : <div className="none"><h2>{t("none")}</h2><p>{t("noneHint")}</p></div>}
+        {options ? <Options overview={overview} self={self} t={t} keep={keep} close={() => setOptions(false)} /> : <>
+        {here.length > 0 ? <ul className="here">{here.map((device) => <Here key={device.id} device={device} low={low} t={t} />)}</ul> : <div className="none"><Moai of="noah" size={120} state="ghost" /><h2>{t("none")}</h2><p>{t("noneHint")}</p><Button kind="primary" icon={Bluetooth} onClick={() => void api.bluetooth()}>{t("bluetoothSettings")}</Button></div>}
         {here.length === 1 && away.length === 0 && <Hint>{t("only")}</Hint>}
         {here.some((device) => device.rough && device.kind === "phone") && <Hint>{t("roughHint")}</Hint>}
         {away.length > 0 && (
@@ -142,6 +142,7 @@ export function App() {
             </ul>
           </section>
         )}
+        </>}
       </main>
     </>
   );

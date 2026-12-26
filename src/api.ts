@@ -29,6 +29,7 @@ export type SelfUpdate =
 export const api = {
   overview: () => invoke<Overview>("overview"),
   look: () => invoke<void>("look"),
+  bluetooth: () => invoke<void>("bluetooth"),
   saveSettings: (settings: Settings) => invoke<void>("save_settings", { settings }),
   setStartWithWindows: (on: boolean) => invoke<void>("set_start_with_windows", { on }),
   selfUpdate: () => invoke<SelfUpdate>("self_update_state"),

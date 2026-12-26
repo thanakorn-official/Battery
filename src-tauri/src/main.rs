@@ -83,6 +83,14 @@ fn overview(app: AppHandle, state: tauri::State<'_, App>) -> Overview {
     }
 }
 
+/// Opens the page of Windows where a mouse or headset is connected.
+#[tauri::command(async)]
+fn bluetooth() {
+    let _ = std::process::Command::new("explorer.exe")
+        .arg("ms-settings:bluetooth")
+        .spawn();
+}
+
 #[tauri::command]
 fn look(state: tauri::State<'_, App>) {
     let _ = state.wake.send(());
@@ -197,6 +205,7 @@ fn show_window(app: &AppHandle) {
                 .title("Battery")
                 .inner_size(720.0, 620.0)
                 .min_inner_size(420.0, 420.0)
+                .zoom_hotkeys_enabled(true)
                 .center()
                 .build()
         });
@@ -268,6 +277,7 @@ fn main() {
             card::card_close,
             overview,
             look,
+            bluetooth,
             save_settings,
             set_start_with_windows,
             self_update_state,
