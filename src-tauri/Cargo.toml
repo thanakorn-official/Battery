@@ -1,7 +1,7 @@
 [package]
 name = "noah-battery"
 description = "Shows the battery of this PC and of everything connected to it"
-version = "1.1.0"
+version = "1.2.0"
 edition = "2024"
 license = "MIT"
 rust-version = "1.92"
