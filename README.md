@@ -4,13 +4,14 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/window-dark.png">
-  <img src="docs/window-light.png" alt="หน้าต่าง Battery: คอม 78% เมาส์ 82% คีย์บอร์ด 14% สีแดง และมือถือที่กำลังชาร์จ 64%" width="720">
+  <img src="docs/window-light.png" alt="หน้าต่าง Battery: หัวข้อบอกให้ชาร์จคีย์บอร์ดก่อน คอม 78% เมาส์ 82% คีย์บอร์ด 14% สีแดง และมือถือที่กำลังชาร์จ 64%" width="720">
 </picture>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/card-dark.png">
-  <img src="docs/card-light.png" alt="การ์ดข้างนาฬิกา: เลขของเมาส์ที่เลือกไว้ และแบตของทุกเครื่อง" width="340">
+  <img src="docs/card-light.png" alt="การ์ดข้างนาฬิกา: แบตเฉลี่ย และแบตของทุกเครื่อง" width="340">
 </picture>
 
+- **ชาร์จอะไรก่อน**: บรรทัดบนสุดบอกเครื่องที่ใกล้หมดที่สุด หรือบอกว่าแบตพอทุกเครื่อง
 - **คอมเครื่องนี้**: เวลาที่ใช้ได้อีกและสุขภาพแบต ถ้าผู้ผลิตใส่ข้อมูลมาให้
 - **บลูทูธ**: เมาส์ คีย์บอร์ด หูฟัง และจอยที่บอกแบตกับ Windows เครื่องที่ไม่ได้ต่ออยู่จะแสดงค่าล่าสุดพร้อมเวลา
 - **เมาส์และคีย์บอร์ดไร้สายที่ใช้ตัวรับ 2.4G** แบบ Rongyuan ซึ่งหลายยี่ห้อใช้ เช่น Attack Shark, AJAZZ, Akko และ MonsGeek

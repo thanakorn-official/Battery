@@ -1,45 +1,27 @@
-/* What only the batteries have; everything shared comes from @noah/ui. A battery is a moai filled from the
-   ground up. Red is kept for the one to charge next, green for what charges now. */
+/* What only the batteries have; everything shared comes from @noah/ui. A battery is a moai filled from the ground up,
+   on ground that is red for the one to charge next and green for what charges now. */
 html, body, #root { height: 100%; }
-#root { display: grid; grid-template-rows: auto 1fr; }
-.top { display: flex; align-items: center; gap: 10px; padding: 18px 24px 10px; }
-h1 { flex: 1; font-size: 22px; font-weight: 700; }
-main { overflow-y: auto; scrollbar-gutter: stable both-edges; padding: 8px 14px 32px; display: grid; align-content: start; gap: 26px; }
-main > .ui-hint { padding: 0 4px; max-width: 62ch; }
+.devices { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--s-3); }
+.device { display: grid; align-content: start; min-width: 0; padding-bottom: var(--s-4); overflow: hidden; background: var(--raised); border: 1px solid var(--line); border-radius: var(--r-card); }
+.device > :not(:first-child) { padding-inline: var(--s-4); }
+.device .ui-stand { height: 148px; }
+.device[data-mood="low"] .ui-stand { --of: var(--cut); }
+.device[data-mood="charging"] .ui-stand { --of: var(--live); }
+.device strong { display: flex; align-items: center; gap: var(--s-1); margin-top: var(--s-3); font-size: var(--t-2xl); font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.device h2 { font-size: var(--t-md); font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+.device h2 svg { display: inline; margin-right: 6px; vertical-align: -3px; color: var(--ink-2); }
+.device p { font-size: var(--t-sm); color: var(--ink-2); }
+.device[data-mood="low"] :is(strong, p:first-of-type) { color: var(--danger); }
+.device[data-mood="charging"] strong svg { color: var(--good); }
+.level-then { font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.ui-main > .ui-problem { margin: var(--s-4) var(--s-4) 0; }
+.picks { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+@container page (max-width: 380px) { .devices { grid-template-columns: repeat(2, minmax(0, 1fr)); } .device > :not(:first-child) { padding-inline: var(--s-3); } }
 
-.here { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 28px 0; }
-.here li { display: grid; justify-items: center; align-content: start; text-align: center; min-width: 0; }
-.here .ui-moai { margin-bottom: -2px; }
-/* The slab runs on under the whole row. */
-.ground { justify-self: stretch; height: 9px; background: var(--slab); margin-bottom: 12px; }
-.here strong { display: flex; align-items: center; gap: 4px; font-size: 26px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
-.here h2 { font-size: 15.5px; font-weight: 600; max-width: 100%; padding: 0 10px; overflow-wrap: anywhere; }
-.here h2 svg { display: inline; margin-right: 6px; vertical-align: -3px; color: var(--ink-2); }
-.here p { font-size: 14px; color: var(--ink-2); padding: 0 10px; }
-.here [data-mood="low"] :is(strong, p:first-of-type) { color: var(--danger); }
-.here [data-mood="charging"] strong svg { color: light-dark(var(--live), #6fce9a); }
-
-section { display: grid; gap: 8px; }
-section > h2, .none h2 { font-size: 17px; font-weight: 700; padding: 0 4px; }
-.away { background: var(--panel); border-radius: 14px; }
-.away li { display: grid; grid-template-columns: auto 1fr auto 52px; align-items: center; gap: 12px; padding: 12px 16px; color: var(--ink-2); }
-.away li + li { border-top: 1px solid var(--line); }
-.away h3 { font-size: 15px; font-weight: 500; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.away span { font-size: 13.5px; }
-.away strong { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
-
-.none { display: grid; gap: 6px; justify-items: center; background: var(--panel); border-radius: 14px; padding: 44px 24px; text-align: center; }
-.none p { color: var(--ink-2); max-width: 46ch; }
 /* The card beside the tray */
 .level { flex: none; width: 64px; height: 7px; border-radius: 4px; background: var(--line); overflow: hidden; }
-.level i { display: block; height: 100%; border-radius: 4px; background: var(--stone-dark); }
+.level i { display: block; height: 100%; border-radius: 4px; background: var(--ink-3); }
 [data-mood="low"] .level i { background: var(--cut); }
 [data-mood="charging"] .level i { background: var(--live); }
 .ui-rows b { display: flex; align-items: center; justify-content: end; gap: 2px; min-width: 52px; }
 .ui-rows [data-mood="low"] :is(b, small) { color: var(--danger); }
-
-.version { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.picks { display: flex; flex-wrap: wrap; gap: 6px; }
-.picks legend { margin-bottom: 6px; }
-.picks .ui-button { min-height: 36px; padding: 4px 13px; font-size: 14px; }
-.picks .ui-hint { flex-basis: 100%; }

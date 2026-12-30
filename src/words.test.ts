@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { Device } from "./api";
 import { translator } from "./i18n";
-import { average, inTray, mood, nameOf, state, toggled, when } from "./words";
+import { average, inTray, mood, nameOf, state, summary, toggled, when } from "./words";
 
 const t = translator("en");
 const device = (part: Partial<Device>): Device => ({
@@ -29,12 +29,23 @@ test("this PC is named by the window", () => {
   expect(nameOf(device({ name: "" }), t)).toBe("This PC");
 });
 
-test("a time says its day once that day is over", () => {
+test("a time says its day once that day is over, in 24 hours", () => {
   const now = new Date(2026, 11, 25, 12, 0);
-  const at = (...parts: [number, number, number, number, number]) => when(new Date(...parts).getTime(), now, "en").replace(/ /g, " ");
-  expect(at(2026, 11, 25, 4, 25)).toBe("04:25 AM");
-  expect(at(2026, 9, 25, 4, 25)).toBe("Oct 25 04:25 AM");
-  expect(at(2025, 9, 25, 4, 25)).toBe("Oct 25, 2025 04:25 AM");
+  const at = (...parts: [number, number, number, number, number]) => when(new Date(...parts).getTime(), now, "en");
+  expect(at(2026, 11, 25, 16, 25)).toBe("16:25");
+  expect(at(2026, 9, 25, 4, 25)).toBe("25 Oct 04:25");
+  expect(at(2025, 9, 25, 4, 25)).toBe("25 Oct 2025 04:25");
+  expect(when(new Date(2025, 9, 25, 4, 25).getTime(), now, "th")).toBe("25 ต.ค. 2568 04:25");
+});
+
+test("the window opens with what to charge next, the emptiest first", () => {
+  const say = (...all: Partial<Device>[]) => summary(all.map(device), 20, t);
+  expect(say({ level: 80 })).toEqual({ title: "Every battery is fine", lead: "80% left" });
+  expect(say({ level: 80 }, { level: 60 }).lead).toBe("70% on average, 2 devices");
+  expect(say({ level: 80 }, { name: "Keyboard", level: 14 })).toEqual({ title: "Charge Keyboard next", lead: "14% left" });
+  expect(say({ level: 18 }, { name: "Keyboard", level: 9 })).toEqual({ title: "2 devices need charging", lead: "Keyboard 9%, Mouse 18%" });
+  expect(say({ level: 5, charging: true }).title).toBe("Every battery is fine");
+  expect(say()).toEqual({ title: "No battery found yet" });
 });
 
 test("the icon is about everything here until something is chosen", () => {

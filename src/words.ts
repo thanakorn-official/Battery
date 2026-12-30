@@ -1,3 +1,4 @@
+import { clock, day, moment } from "@noah/ui";
 import type { Device, Language } from "./api";
 import type { T } from "./i18n";
 
@@ -35,12 +36,20 @@ export function state(device: Device, low: number, t: T): string {
   return t(device.link);
 }
 
-/** Only the time if it was today, otherwise the day too. */
+/** What matters most now: the one to charge, or that nothing has to be. */
+export function summary(here: readonly Device[], low: number, t: T): { title: string; lead?: string } {
+  const due = here.filter((device) => mood(device, low) === "low").sort((a, b) => a.level - b.level);
+  const [first] = due;
+  if (first && due.length === 1) return { title: t("due", { name: nameOf(first, t) }), lead: t("dueLeft", { level: first.level }) };
+  if (first) return { title: t("dueMany", { count: due.length }), lead: due.map((device) => `${nameOf(device, t)} ${device.level}%`).join(", ") };
+  const level = average(here);
+  if (level === null) return { title: t("none") };
+  return { title: t("enough"), lead: here.length > 1 ? t("averageOf", { level, count: here.length }) : t("levelNow", { level }) };
+}
+
+/** Only the time if it was today, otherwise the day too, and the year if it was another one. */
 export function when(told: number, now: Date, language: Language): string {
-  const then = new Date(told);
-  const time = then.toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit" });
-  if (then.toDateString() === now.toDateString()) return time;
-  const day: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" };
-  if (then.getFullYear() !== now.getFullYear()) day.year = "numeric";
-  return `${then.toLocaleDateString(language, day)} ${time}`;
+  const year = new Date(told).getFullYear();
+  if (year === now.getFullYear()) return moment(told, now.getTime(), language);
+  return `${day(told, language)} ${language === "th" ? year + 543 : year} ${clock(told, language)}`;
 }
