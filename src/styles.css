@@ -1,27 +1,19 @@
-/* What only the batteries have; everything shared comes from @noah/ui. A battery is a moai filled from the ground up,
-   on ground that is red for the one to charge next and green for what charges now. */
+/* What only the batteries have; everything shared comes from @noah/ui. */
 html, body, #root { height: 100%; }
-.devices { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--s-3); }
-.device { display: grid; align-content: start; min-width: 0; padding-bottom: var(--s-4); overflow: hidden; background: var(--raised); border: 1px solid var(--line); border-radius: var(--r-card); }
-.device > :not(:first-child) { padding-inline: var(--s-4); }
-.device .ui-stand { height: 148px; }
-.device[data-mood="low"] .ui-stand { --of: var(--cut); }
-.device[data-mood="charging"] .ui-stand { --of: var(--live); }
-.device strong { display: flex; align-items: center; gap: var(--s-1); margin-top: var(--s-3); font-size: var(--t-2xl); font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; }
-.device h2 { font-size: var(--t-md); font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
-.device h2 svg { display: inline; margin-right: 6px; vertical-align: -3px; color: var(--ink-2); }
-.device p { font-size: var(--t-sm); color: var(--ink-2); }
+.ui-main > .ui-problem { margin: var(--s-4) var(--s-4) 0; }
+.device strong { display: flex; align-items: center; gap: 2px; font: 800 var(--t-2xl)/1.3 var(--font-display); }
+.device h2 { font: 600 var(--t-md)/1.45 var(--font); overflow-wrap: anywhere; text-wrap: balance; }
+.device h2 svg { display: inline; margin-right: 6px; vertical-align: -3px; color: var(--ink-3); }
+.device p { font-size: var(--t-sm); color: var(--ink-2); text-wrap: balance; }
 .device[data-mood="low"] :is(strong, p:first-of-type) { color: var(--danger); }
 .device[data-mood="charging"] strong svg { color: var(--good); }
 .level-then { font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.ui-main > .ui-problem { margin: var(--s-4) var(--s-4) 0; }
 .picks { display: flex; flex-wrap: wrap; gap: var(--s-2); }
-@container page (max-width: 380px) { .devices { grid-template-columns: repeat(2, minmax(0, 1fr)); } .device > :not(:first-child) { padding-inline: var(--s-3); } }
 
 /* The card beside the tray */
-.level { flex: none; width: 64px; height: 7px; border-radius: 4px; background: var(--line); overflow: hidden; }
-.level i { display: block; height: 100%; border-radius: 4px; background: var(--ink-3); }
-[data-mood="low"] .level i { background: var(--cut); }
-[data-mood="charging"] .level i { background: var(--live); }
+.level { flex: none; width: 64px; height: 8px; border-radius: 4px; background: var(--press); overflow: hidden; }
+.level i { display: block; height: 100%; border-radius: 4px; background: var(--ink); }
+[data-mood="low"] .level i { background: var(--danger); }
+[data-mood="charging"] .level i { background: var(--good); }
 .ui-rows b { display: flex; align-items: center; justify-content: end; gap: 2px; min-width: 52px; }
 .ui-rows [data-mood="low"] :is(b, small) { color: var(--danger); }

@@ -1,32 +1,37 @@
-/** One window: what to charge next, then every device as a moai that is as full as its battery. */
-import { Box, Button, Choice, Empty, Frame, Hint, IconButton, Item, Moai, Page, Problem as Wrong, Section, Settings, Stand, Switch, Tile, type SelfUpdate } from "@noah/ui";
-import { BatteryMedium, Bluetooth, Gamepad2, Headphones, Keyboard, Laptop, Mouse, Settings2, Smartphone, Zap, type LucideIcon } from "lucide-react";
+/** One window: what to charge next, then every device on a shelf, as a moai that is as full as its battery. */
+import { Box, Button, Choice, Empty, Frame, Hint, IconButton, Item, Moai, Page, Problem as Wrong, Section, Settings, Shelf, Stand, Switch, Tile, type Icon, type SelfUpdate } from "@noah/ui";
+import { BatteryMedium, Bluetooth, Gamepad2, Headphones, Keyboard, Laptop, Mouse, Settings2, Smartphone, Zap } from "@noah/ui/signs";
+import { battery } from "@noah/ui/statues/battery";
+import { batteryEmpty } from "@noah/ui/statues/batteryEmpty";
+import { batteryFull } from "@noah/ui/statues/batteryFull";
+import { batteryLow } from "@noah/ui/statues/batteryLow";
 import { useCallback, useEffect, useState } from "react";
 import { api, onChanged, onSelfUpdate, type Device, type Kind, type Overview, type Problem, type Settings as Set } from "./api";
 import { translator, type T } from "./i18n";
-import { inTray, mood, nameOf, state, summary, toggled, when } from "./words";
+import { inTray, mood, nameOf, state, summary, toggled, when, type Mood } from "./words";
 import licence from "../LICENSE?raw";
 
 const parts = () => import("../THIRD_PARTY_NOTICES.txt?raw").then((file) => file.default);
 
-export const ICON: Record<Kind, LucideIcon> = { laptop: Laptop, phone: Smartphone, mouse: Mouse, keyboard: Keyboard, headset: Headphones, gamepad: Gamepad2, other: BatteryMedium };
-const TONE = { low: "cut", charging: "live", plain: "stone" } as const;
+export const ICON: Record<Kind, Icon> = { laptop: Laptop, phone: Smartphone, mouse: Mouse, keyboard: Keyboard, headset: Headphones, gamepad: Gamepad2, other: BatteryMedium };
 const LEVELS = [["0", "never"], ["10", "10%"], ["20", "20%"], ["30", "30%"]] as const;
+
+/** A moai filled from the ground up, red when it is the one to charge. */
+export function Filled({ level, mood, size, unit }: { level: number; mood: Mood; size?: number; unit?: string }) {
+  return <Moai of={mood === "low" ? batteryLow : batteryFull} empty={batteryEmpty} filled={level} {...(unit ? { unit } : { size: size ?? 60 })} />;
+}
 
 function Here({ device, low, t }: { device: Device; low: number; t: T }) {
   const Picture = ICON[device.kind];
   const name = nameOf(device, t);
   const feels = mood(device, low);
   return (
-    <li className="device" data-mood={feels}>
-      <span role="meter" aria-label={name} aria-valuenow={device.level} aria-valuemin={0} aria-valuemax={100}>
-        <Stand of="noah" size={124} filled={device.level} tone={TONE[feels]} />
-      </span>
-      <strong>{device.charging && <Zap size={20} aria-hidden="true" />}{device.rough ? t("rough", { level: device.level }) : `${device.level}%`}</strong>
-      <h2><Picture size={17} strokeWidth={1.9} aria-hidden="true" />{name}</h2>
+    <Stand className="ui-stand device" data-mood={feels} picture={<Filled level={device.level} mood={feels} unit="clamp(54px, 15dvh, 88px)" />} text={<>
+      <strong>{device.charging && <Zap size={24} aria-hidden="true" />}{device.rough ? t("rough", { level: device.level }) : `${device.level}%`}</strong>
+      <h2><Picture size={18} aria-hidden="true" />{name}</h2>
       <p>{state(device, low, t)}</p>
       {device.health !== null && <p>{t("health", { health: device.health })}</p>}
-    </li>
+    </>} />
   );
 }
 
@@ -51,8 +56,8 @@ function Devices({ devices, low, language, t }: { devices: readonly Device[]; lo
   const said = summary(here, low, t);
   return (
     <Page title={said.title} lead={said.lead}>
-      {here.length > 0 ? <ul className="devices">{here.map((device) => <Here key={device.id} device={device} low={low} t={t} />)}</ul> : (
-        <Empty picture={<Moai of="noah" size={112} state="ghost" />} text={t("noneHint")}><Button kind="primary" icon={Bluetooth} onClick={() => void api.bluetooth()}>{t("bluetoothSettings")}</Button></Empty>
+      {here.length > 0 ? <Shelf place={168}>{here.map((device) => <Here key={device.id} device={device} low={low} t={t} />)}</Shelf> : (
+        <Empty picture={<Moai of={batteryEmpty} size={132} />} text={t("noneHint")}><Button kind="primary" icon={Bluetooth} onClick={() => void api.bluetooth()}>{t("bluetoothSettings")}</Button></Empty>
       )}
       {here.length === 1 && away.length === 0 && <Hint>{t("only")}</Hint>}
       {here.some((device) => device.rough && device.kind === "phone") && <Hint>{t("roughHint")}</Hint>}
@@ -94,13 +99,13 @@ export function App() {
   const change = (part: Partial<Set>) => keep(api.saveSettings({ ...settings, ...part }));
 
   return (
-    <Frame of="battery" name="Battery" at={setting ? "settings" : "devices"} top={<>
+    <Frame of={battery} name="Battery" at={setting ? "settings" : "devices"} top={<>
       {(self.step === "available" || self.step === "ready") && <Button kind="primary" onClick={() => void api.installUpdate()}>{t("update", { version: self.version })}</Button>}
       <IconButton icon={Settings2} name={t("settings")} aria-pressed={setting} onClick={() => setSetting(!setting)} />
     </>}>
       {problem && <Wrong close={{ name: t("dismiss"), run: () => setProblem(null) }}>{t(problem)}</Wrong>}
       {setting ? (
-        <Settings of="battery" name="Battery" version={overview.version} language={language} onLanguage={(language) => change({ language })}
+        <Settings of={battery} name="Battery" version={overview.version} language={language} onLanguage={(language) => change({ language })}
           start={{ on: overview.startWithWindows, onChange: (on) => keep(api.setStartWithWindows(on)) }}
           work={<Switch label={t("keepRunning")} hint={t("keepHint")} on={settings.keepRunning} onChange={(keepRunning) => change({ keepRunning })} />}
           update={self} auto={settings.autoUpdate} onAuto={(autoUpdate) => change({ autoUpdate })} onCheck={() => void api.checkUpdate()} onInstall={() => void api.installUpdate()}
