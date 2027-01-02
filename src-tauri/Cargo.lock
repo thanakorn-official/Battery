@@ -2146,7 +2146,7 @@ dependencies = [
 
 [[package]]
 name = "noah-battery"
-version = "1.6.0"
+version = "1.7.0"
 dependencies = [
  "noah-kit",
  "reqwest",
